@@ -1,4 +1,4 @@
-let currentTenant = { name: "Super Admin", customer_id: 1, role: "admin" };
+let currentUserName = "";
 
 function getApiBaseUrl() {
     const input = document.getElementById("apiBaseUrl");
@@ -16,8 +16,9 @@ function getOptionalApiKey() {
 
 document.addEventListener("DOMContentLoaded", () => {
     const root = document.getElementById("chatbotRoot");
-    if (root && root.dataset.tenantName) {
-        currentTenant.name = root.dataset.tenantName;
+    if (root && root.dataset.userUrl) {
+        loadCurrentUserName(root.dataset.userUrl)
+            .catch((error) => console.error("Could not load the authenticated user's name.", error));
     }
 
     const toggle = document.getElementById("chatbotToggle");
@@ -33,13 +34,31 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 });
 
+async function loadCurrentUserName(userUrl) {
+    const response = await fetch(userUrl, {
+        headers: {
+            "Accept": "application/json"
+        }
+    });
+
+    if (response.status === 401) return;
+    if (!response.ok) {
+        throw new Error(`User endpoint returned HTTP ${response.status}.`);
+    }
+
+    const data = await response.json();
+    if (data.authuser && typeof data.authuser.name === "string") {
+        currentUserName = data.authuser.name;
+    }
+}
+
 function toggleChat(forceOpen) {
     const panel = document.getElementById("chatbotPanel");
     const toggle = document.getElementById("chatbotToggle");
     if (!panel || !toggle) return;
 
-    const isOpen = forceOpen === undefined ? panel.classList.contains("d-none") : forceOpen;
-    panel.classList.toggle("d-none", !isOpen);
+    const isOpen = forceOpen === undefined ? panel.hidden : forceOpen;
+    panel.hidden = !isOpen;
     toggle.setAttribute("aria-expanded", String(isOpen));
     toggle.setAttribute("aria-label", isOpen ? "Close chat" : "Open chat");
 
@@ -67,7 +86,7 @@ function updateConnectionStatus(isOnline, text) {
     if (dot) dot.className = `status-dot ${isOnline ? 'online' : 'offline'}`;
     if (txt) {
         txt.textContent = text;
-        txt.className = `status-text ${isOnline ? 'text-success' : 'text-danger'}`;
+        txt.className = `status-text ${isOnline ? 'status-text-online' : 'status-text-offline'}`;
     }
 }
 
@@ -90,18 +109,18 @@ async function sendChatMessage(query) {
     const baseUrl = getApiBaseUrl();
 
     const userDiv = document.createElement("div");
-    userDiv.className = "d-flex flex-row justify-content-end mb-3 message-user";
-    const userInitial = currentTenant ? currentTenant.name.charAt(0).toUpperCase() : "U";
+    userDiv.className = "message message-user";
+    const userInitial = currentUserName ? currentUserName.charAt(0).toUpperCase() : "U";
     userDiv.innerHTML = `
         <div class="chat-bubble-user">
             <div>${escapeHtml(query)}</div>
         </div>
-        <div class="avatar-user ms-2">${escapeHtml(userInitial)}</div>
+        <div class="avatar-user">${escapeHtml(userInitial)}</div>
     `;
     feed.appendChild(userDiv);
     feed.scrollTop = feed.scrollHeight;
 
-    if (typing) typing.classList.remove("d-none");
+    if (typing) typing.hidden = false;
     feed.scrollTop = feed.scrollHeight;
 
     try {
@@ -120,7 +139,7 @@ async function sendChatMessage(query) {
         });
 
         const data = await res.json();
-        if (typing) typing.classList.add("d-none");
+        if (typing) typing.hidden = true;
 
         if (res.status === 401) {
             renderErrorMessage(data.detail || "Authentication Failed.");
@@ -130,7 +149,7 @@ async function sendChatMessage(query) {
         renderBotResponse(data);
 
     } catch (err) {
-        if (typing) typing.classList.add("d-none");
+        if (typing) typing.hidden = true;
         renderErrorMessage("Cannot connect to Chatbot Gateway at " + baseUrl + ".");
     }
 }
@@ -138,7 +157,7 @@ async function sendChatMessage(query) {
 function renderBotResponse(res) {
     const feed = document.getElementById("chatFeed");
     const botDiv = document.createElement("div");
-    botDiv.className = "d-flex flex-row justify-content-start mb-3 message-bot";
+    botDiv.className = "message message-bot";
 
     const payload = res.data || {};
 
@@ -146,23 +165,23 @@ function renderBotResponse(res) {
     if (res.xai_diagnosis && res.xai_diagnosis.prediction) {
         const xai = res.xai_diagnosis;
         const isFail = xai.prediction.toLowerCase().includes("fail");
-        const alertClass = isFail ? "border-danger text-danger bg-danger-subtle" : "border-success text-success bg-success-subtle";
+        const alertClass = isFail ? "xai-prediction-fail" : "xai-prediction-success";
 
         let factorsList = "";
         if (xai.top_factors && xai.top_factors.length > 0) {
             factorsList = xai.top_factors.map(f =>
-                `<li><strong>${escapeHtml(String(f.feature))}:</strong> ${escapeHtml(String(f.value))} <span class="badge bg-secondary-subtle text-dark ms-1">Impact: ${escapeHtml(String(f.importance || f.shap_impact || 'Primary'))}</span></li>`
+                `<li><strong>${escapeHtml(String(f.feature))}:</strong> ${escapeHtml(String(f.value))} <span class="factor-impact">Impact: ${escapeHtml(String(f.importance || f.shap_impact || 'Primary'))}</span></li>`
             ).join("");
         }
 
         xaiHtml = `
-            <div class="xai-badge-container mt-2 mb-2">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-bold fs-8 text-uppercase text-muted"><i class="bi bi-diagram-3 me-1"></i> Explainable AI Decision Tree</span>
-                    <span class="badge ${alertClass} px-2 py-1">${escapeHtml(xai.prediction.toUpperCase())} (${(xai.confidence * 100).toFixed(1)}% confidence)</span>
+            <div class="xai-badge-container">
+                <div class="xai-header">
+                    <span class="xai-heading"><i class="fa fa-sitemap" aria-hidden="true"></i> Explainable AI Decision Tree</span>
+                    <span class="xai-prediction ${alertClass}">${escapeHtml(xai.prediction.toUpperCase())} (${(xai.confidence * 100).toFixed(1)}% confidence)</span>
                 </div>
-                <div class="small text-secondary mb-1"><strong>Root Cause:</strong> ${escapeHtml(xai.root_cause || 'Pattern identified')}</div>
-                ${factorsList ? `<ul class="mb-0 ps-3 small text-muted">${factorsList}</ul>` : ''}
+                <div class="xai-root-cause"><strong>Root Cause:</strong> ${escapeHtml(xai.root_cause || 'Pattern identified')}</div>
+                ${factorsList ? `<ul class="xai-factors">${factorsList}</ul>` : ''}
             </div>
         `;
     }
@@ -170,8 +189,8 @@ function renderBotResponse(res) {
     let suggestionsHtml = "";
     if (payload.suggestions && payload.suggestions.length > 0) {
         suggestionsHtml = `
-            <div class="mt-3 pt-2 border-top d-flex flex-wrap gap-1 align-items-center">
-                <small class="text-muted me-1">Suggested:</small>
+            <div class="suggestions">
+                <small class="suggestions-label">Suggested:</small>
                 ${payload.suggestions.map(s => `<span class="suggestion-chip" onclick="sendPrompt('${escapeQuotes(s)}')">${escapeHtml(s)}</span>`).join("")}
             </div>
         `;
@@ -189,8 +208,8 @@ function renderBotResponse(res) {
     }
 
     botDiv.innerHTML = `
-        <div class="avatar-bot me-2">
-            <i class="bi bi-robot"></i>
+        <div class="avatar-bot">
+            <i class="fa fa-user-circle" aria-hidden="true"></i>
         </div>
         <div class="chat-bubble-bot">
             ${xaiHtml}
@@ -208,14 +227,14 @@ function renderBotResponse(res) {
 function renderErrorMessage(msg) {
     const feed = document.getElementById("chatFeed");
     const div = document.createElement("div");
-    div.className = "d-flex flex-row justify-content-start mb-3 message-bot";
+    div.className = "message message-bot message-error";
     div.innerHTML = `
-        <div class="avatar-bot bg-danger text-white me-2">
-            <i class="bi bi-exclamation-triangle"></i>
+        <div class="avatar-bot avatar-error">
+            <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
         </div>
-        <div class="chat-bubble-bot border-danger text-danger">
+        <div class="chat-bubble-bot">
             <strong>Error</strong>
-            <div class="small mt-1">${escapeHtml(msg)}</div>
+            <div class="small-text">${escapeHtml(msg)}</div>
         </div>
     `;
     feed.appendChild(div);
@@ -225,13 +244,13 @@ function renderErrorMessage(msg) {
 function clearChat() {
     const feed = document.getElementById("chatFeed");
     feed.innerHTML = `
-        <div class="d-flex flex-row justify-content-start mb-3 message-bot">
-            <div class="avatar-bot me-2">
-                <i class="bi bi-robot"></i>
+        <div class="message message-bot">
+            <div class="avatar-bot">
+                <i class="fa fa-user-circle" aria-hidden="true"></i>
             </div>
             <div class="chat-bubble-bot">
-                <div class="fw-semibold text-dark mb-1">Chat Cleared</div>
-                <div class="text-muted small">
+                <div class="welcome-title">Chat Cleared</div>
+                <div class="small-text">
                     You can ask a question about campaign number analysis, explainable AI diagnoses, or system event logs.
                 </div>
             </div>

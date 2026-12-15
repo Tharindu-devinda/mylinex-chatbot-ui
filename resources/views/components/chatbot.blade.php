@@ -22,7 +22,6 @@
 <div
     id="chatbotRoot"
     data-user-url="{{ route('chatbot-ui.user') }}"
-    data-welcome-message="{{ $welcomeMessage }}"
     {{ $attributes->merge(['class' => 'chatbot-widget']) }}
 >
     <button
@@ -95,6 +94,60 @@
             </div>
         </main>
     </section>
+
+    <template id="chatbotUserMessageTemplate">
+        <div class="message message-user">
+            <div class="chat-bubble-user">
+                <div class="user-message-text"></div>
+            </div>
+            <div class="avatar-user"></div>
+        </div>
+    </template>
+
+    <template id="chatbotBotMessageTemplate">
+        <div class="message message-bot">
+            <div class="avatar-bot">
+                <span class="chatbot-icon chatbot-icon-bot" aria-hidden="true"></span>
+            </div>
+            <div class="chat-bubble-bot">
+                <div class="chat-content-body"></div>
+            </div>
+        </div>
+    </template>
+
+    <template id="chatbotSuggestionsTemplate">
+        <div class="suggestions">
+            <small class="suggestions-label">Suggested:</small>
+        </div>
+    </template>
+
+    <template id="chatbotSuggestionChipTemplate">
+        <button type="button" class="suggestion-chip"></button>
+    </template>
+
+    <template id="chatbotErrorMessageTemplate">
+        <div class="message message-bot message-error">
+            <div class="avatar-bot avatar-error">
+                <span class="chatbot-icon chatbot-icon-error" aria-hidden="true"></span>
+            </div>
+            <div class="chat-bubble-bot">
+                <strong>Error</strong>
+                <div class="small-text error-message-text"></div>
+            </div>
+        </div>
+    </template>
+
+    <template id="chatbotClearedMessageTemplate">
+        <div class="message message-bot">
+            <div class="avatar-bot">
+                <span class="chatbot-icon chatbot-icon-bot" aria-hidden="true"></span>
+            </div>
+            <div class="chat-bubble-bot">
+                <div class="welcome-title">Chat Cleared</div>
+                <div class="small-text">{{ $welcomeMessage }}</div>
+            </div>
+        </div>
+    </template>
 
     <input type="hidden" id="apiBaseUrl" value="{{ $apiBaseUrl }}">
     @if (! empty($apiKey))

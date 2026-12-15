@@ -1,9 +1,5 @@
 let currentUserName = "";
 
-const BOT_AVATAR_ICON = `<span class="chatbot-icon chatbot-icon-bot" aria-hidden="true"></span>`;
-const SITEMAP_ICON = `<span class="chatbot-icon chatbot-icon-sitemap" aria-hidden="true"></span>`;
-const ERROR_ICON = `<span class="chatbot-icon chatbot-icon-error" aria-hidden="true"></span>`;
-
 function getApiBaseUrl() {
     const input = document.getElementById("apiBaseUrl");
     let url = (input && input.value.trim()) ? input.value.trim() : window.location.origin;
@@ -16,6 +12,14 @@ function getApiBaseUrl() {
 function getOptionalApiKey() {
     const input = document.getElementById("chatbotApiKey");
     return (input && input.value.trim()) ? input.value.trim() : "";
+}
+
+function cloneTemplate(templateId) {
+    const template = document.getElementById(templateId);
+    if (!template || !template.content || !template.content.firstElementChild) {
+        return null;
+    }
+    return template.content.firstElementChild.cloneNode(true);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -110,10 +114,10 @@ async function checkServiceHealth() {
 function updateConnectionStatus(isOnline, text) {
     const dot = document.getElementById("connectionDot");
     const txt = document.getElementById("connectionText");
-    if (dot) dot.className = `status-dot ${isOnline ? 'online' : 'offline'}`;
+    if (dot) dot.className = `status-dot ${isOnline ? "online" : "offline"}`;
     if (txt) {
         txt.textContent = text;
-        txt.className = `status-text ${isOnline ? 'status-text-online' : 'status-text-offline'}`;
+        txt.className = `status-text ${isOnline ? "status-text-online" : "status-text-offline"}`;
     }
 }
 
@@ -130,27 +134,33 @@ function sendPrompt(text) {
     sendChatMessage(text);
 }
 
+function appendUserMessage(query) {
+    const feed = document.getElementById("chatFeed");
+    const userNode = cloneTemplate("chatbotUserMessageTemplate");
+    if (!feed || !userNode) return;
+
+    const userInitial = currentUserName ? currentUserName.charAt(0).toUpperCase() : "U";
+    const textEl = userNode.querySelector(".user-message-text");
+    const avatarEl = userNode.querySelector(".avatar-user");
+
+    if (textEl) textEl.textContent = query;
+    if (avatarEl) avatarEl.textContent = userInitial;
+
+    feed.appendChild(userNode);
+    feed.scrollTop = feed.scrollHeight;
+}
+
 async function sendChatMessage(query) {
     const feed = document.getElementById("chatFeed");
     const typing = document.getElementById("typingIndicator");
     const sendBtn = document.getElementById("sendBtn");
     const baseUrl = getApiBaseUrl();
 
-    const userDiv = document.createElement("div");
-    userDiv.className = "message message-user";
-    const userInitial = currentUserName ? currentUserName.charAt(0).toUpperCase() : "U";
-    userDiv.innerHTML = `
-        <div class="chat-bubble-user">
-            <div>${escapeHtml(query)}</div>
-        </div>
-        <div class="avatar-user">${escapeHtml(userInitial)}</div>
-    `;
-    feed.appendChild(userDiv);
-    feed.scrollTop = feed.scrollHeight;
+    appendUserMessage(query);
 
     if (typing) typing.hidden = false;
     if (sendBtn) sendBtn.disabled = true;
-    feed.scrollTop = feed.scrollHeight;
+    if (feed) feed.scrollTop = feed.scrollHeight;
 
     try {
         const headers = {
@@ -196,114 +206,84 @@ async function sendChatMessage(query) {
     }
 }
 
+function buildSuggestionsNode(suggestions) {
+    const suggestionsNode = cloneTemplate("chatbotSuggestionsTemplate");
+    if (!suggestionsNode) return null;
+
+    suggestions.forEach((suggestion) => {
+        const chipNode = cloneTemplate("chatbotSuggestionChipTemplate");
+        if (!chipNode) return;
+
+        const text = String(suggestion);
+        chipNode.dataset.prompt = text;
+        chipNode.textContent = text;
+        suggestionsNode.appendChild(chipNode);
+    });
+
+    return suggestionsNode;
+}
+
+function appendPlainTextWithLineBreaks(container, text) {
+    const lines = String(text).split("\n");
+    lines.forEach((line, index) => {
+        if (index > 0) {
+            container.appendChild(document.createElement("br"));
+        }
+        container.appendChild(document.createTextNode(line));
+    });
+}
+
 function renderBotResponse(res) {
     const feed = document.getElementById("chatFeed");
-    const botDiv = document.createElement("div");
-    botDiv.className = "message message-bot";
+    const botNode = cloneTemplate("chatbotBotMessageTemplate");
+    if (!feed || !botNode) return;
 
     const payload = res.data || {};
+    const bubbleEl = botNode.querySelector(".chat-bubble-bot");
+    const contentBody = botNode.querySelector(".chat-content-body");
 
-    let xaiHtml = "";
-    if (res.xai_diagnosis && res.xai_diagnosis.prediction) {
-        const xai = res.xai_diagnosis;
-        const isFail = String(xai.prediction).toLowerCase().includes("fail");
-        const alertClass = isFail ? "xai-prediction-fail" : "xai-prediction-success";
-        const confidenceText = typeof xai.confidence === "number" && Number.isFinite(xai.confidence)
-            ? ` (${(xai.confidence * 100).toFixed(1)}% confidence)`
-            : "";
-
-        let factorsList = "";
-        if (xai.top_factors && xai.top_factors.length > 0) {
-            factorsList = xai.top_factors.map(f =>
-                `<li><strong>${escapeHtml(String(f.feature))}:</strong> ${escapeHtml(String(f.value))} <span class="factor-impact">Impact: ${escapeHtml(String(f.importance || f.shap_impact || 'Primary'))}</span></li>`
-            ).join("");
+    const formattedContent = payload.content || "Analysis complete.";
+    if (contentBody) {
+        if (typeof marked !== "undefined" && marked.parse) {
+            try {
+                contentBody.innerHTML = sanitizeHtml(marked.parse(formattedContent));
+            } catch (e) {
+                appendPlainTextWithLineBreaks(contentBody, formattedContent);
+            }
+        } else {
+            appendPlainTextWithLineBreaks(contentBody, formattedContent);
         }
-
-        xaiHtml = `
-            <div class="xai-badge-container">
-                <div class="xai-header">
-                    <span class="xai-heading">${SITEMAP_ICON} Explainable AI Decision Tree</span>
-                    <span class="xai-prediction ${alertClass}">${escapeHtml(String(xai.prediction).toUpperCase())}${escapeHtml(confidenceText)}</span>
-                </div>
-                <div class="xai-root-cause"><strong>Root Cause:</strong> ${escapeHtml(xai.root_cause || 'Pattern identified')}</div>
-                ${factorsList ? `<ul class="xai-factors">${factorsList}</ul>` : ''}
-            </div>
-        `;
     }
 
-    let suggestionsHtml = "";
-    if (Array.isArray(payload.suggestions) && payload.suggestions.length > 0) {
-        suggestionsHtml = `
-            <div class="suggestions">
-                <small class="suggestions-label">Suggested:</small>
-                ${payload.suggestions.map(s => `<button type="button" class="suggestion-chip" data-prompt="${escapeHtml(String(s))}">${escapeHtml(String(s))}</button>`).join("")}
-            </div>
-        `;
-    }
-
-    let formattedContent = payload.content || "Analysis complete.";
-    if (typeof marked !== "undefined" && marked.parse) {
-        try {
-            formattedContent = sanitizeHtml(marked.parse(formattedContent));
-        } catch (e) {
-            formattedContent = escapeHtml(formattedContent).replace(/\n/g, "<br/>");
+    if (bubbleEl && Array.isArray(payload.suggestions) && payload.suggestions.length > 0) {
+        const suggestionsNode = buildSuggestionsNode(payload.suggestions);
+        if (suggestionsNode) {
+            bubbleEl.appendChild(suggestionsNode);
         }
-    } else {
-        formattedContent = escapeHtml(formattedContent).replace(/\n/g, "<br/>");
     }
 
-    botDiv.innerHTML = `
-        <div class="avatar-bot">
-            ${BOT_AVATAR_ICON}
-        </div>
-        <div class="chat-bubble-bot">
-            ${xaiHtml}
-            <div class="chat-content-body">
-                ${formattedContent}
-            </div>
-            ${suggestionsHtml}
-        </div>
-    `;
-
-    feed.appendChild(botDiv);
+    feed.appendChild(botNode);
     feed.scrollTop = feed.scrollHeight;
 }
 
 function renderErrorMessage(msg) {
     const feed = document.getElementById("chatFeed");
-    const div = document.createElement("div");
-    div.className = "message message-bot message-error";
-    div.innerHTML = `
-        <div class="avatar-bot avatar-error">
-            ${ERROR_ICON}
-        </div>
-        <div class="chat-bubble-bot">
-            <strong>Error</strong>
-            <div class="small-text">${escapeHtml(msg)}</div>
-        </div>
-    `;
-    feed.appendChild(div);
+    const errorNode = cloneTemplate("chatbotErrorMessageTemplate");
+    if (!feed || !errorNode) return;
+
+    const textEl = errorNode.querySelector(".error-message-text");
+    if (textEl) textEl.textContent = msg;
+
+    feed.appendChild(errorNode);
     feed.scrollTop = feed.scrollHeight;
 }
 
 function clearChat() {
     const feed = document.getElementById("chatFeed");
-    const root = document.getElementById("chatbotRoot");
-    const welcomeMessage = (root && root.dataset.welcomeMessage)
-        ? root.dataset.welcomeMessage
-        : "You can ask a question about campaign number analysis, explainable AI diagnoses, or system event logs.";
+    const clearedNode = cloneTemplate("chatbotClearedMessageTemplate");
+    if (!feed || !clearedNode) return;
 
-    feed.innerHTML = `
-        <div class="message message-bot">
-            <div class="avatar-bot">
-                ${BOT_AVATAR_ICON}
-            </div>
-            <div class="chat-bubble-bot">
-                <div class="welcome-title">Chat Cleared</div>
-                <div class="small-text">${escapeHtml(welcomeMessage)}</div>
-            </div>
-        </div>
-    `;
+    feed.replaceChildren(clearedNode);
 }
 
 function sanitizeHtml(html) {
@@ -330,10 +310,4 @@ function sanitizeHtml(html) {
     });
 
     return doc.body.innerHTML;
-}
-
-function escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text;
-    return div.innerHTML;
 }

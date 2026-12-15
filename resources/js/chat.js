@@ -1,5 +1,9 @@
 let currentUserName = "";
 
+const BOT_AVATAR_ICON = `<span class="chatbot-icon chatbot-icon-bot" aria-hidden="true"></span>`;
+const SITEMAP_ICON = `<span class="chatbot-icon chatbot-icon-sitemap" aria-hidden="true"></span>`;
+const ERROR_ICON = `<span class="chatbot-icon chatbot-icon-error" aria-hidden="true"></span>`;
+
 function getApiBaseUrl() {
     const input = document.getElementById("apiBaseUrl");
     let url = (input && input.value.trim()) ? input.value.trim() : window.location.origin;
@@ -23,14 +27,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const toggle = document.getElementById("chatbotToggle");
     const close = document.getElementById("chatbotClose");
+    const clear = document.getElementById("chatbotClear");
+    const form = document.getElementById("chatForm");
+    const feed = document.getElementById("chatFeed");
+
     if (toggle) toggle.addEventListener("click", () => toggleChat());
     if (close) close.addEventListener("click", () => toggleChat(false));
+    if (clear) clear.addEventListener("click", () => clearChat());
+    if (form) form.addEventListener("submit", handleFormSubmit);
+    if (feed) {
+        feed.addEventListener("click", (event) => {
+            const chip = event.target.closest(".suggestion-chip");
+            if (chip && chip.dataset.prompt) {
+                sendPrompt(chip.dataset.prompt);
+            }
+        });
+    }
 
     checkServiceHealth();
     setInterval(checkServiceHealth, 15000);
 
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") toggleChat(false);
+        if (event.key !== "Escape") return;
+        const panel = document.getElementById("chatbotPanel");
+        if (panel && !panel.hidden) {
+            toggleChat(false);
+        }
     });
 });
 
@@ -46,6 +68,9 @@ async function loadCurrentUserName(userUrl) {
         throw new Error(`User endpoint returned HTTP ${response.status}.`);
     }
 
+    const contentType = response.headers.get("Content-Type") || "";
+    if (!contentType.includes("application/json")) return;
+
     const data = await response.json();
     if (data.authuser && typeof data.authuser.name === "string") {
         currentUserName = data.authuser.name;
@@ -58,6 +83,8 @@ function toggleChat(forceOpen) {
     if (!panel || !toggle) return;
 
     const isOpen = forceOpen === undefined ? panel.hidden : forceOpen;
+    if (panel.hidden === !isOpen) return;
+
     panel.hidden = !isOpen;
     toggle.setAttribute("aria-expanded", String(isOpen));
     toggle.setAttribute("aria-label", isOpen ? "Close chat" : "Open chat");
@@ -106,6 +133,7 @@ function sendPrompt(text) {
 async function sendChatMessage(query) {
     const feed = document.getElementById("chatFeed");
     const typing = document.getElementById("typingIndicator");
+    const sendBtn = document.getElementById("sendBtn");
     const baseUrl = getApiBaseUrl();
 
     const userDiv = document.createElement("div");
@@ -121,6 +149,7 @@ async function sendChatMessage(query) {
     feed.scrollTop = feed.scrollHeight;
 
     if (typing) typing.hidden = false;
+    if (sendBtn) sendBtn.disabled = true;
     feed.scrollTop = feed.scrollHeight;
 
     try {
@@ -138,11 +167,22 @@ async function sendChatMessage(query) {
             body: JSON.stringify({ message: query })
         });
 
-        const data = await res.json();
+        let data = null;
+        try {
+            data = await res.json();
+        } catch (parseErr) {
+            data = null;
+        }
+
         if (typing) typing.hidden = true;
 
         if (res.status === 401) {
-            renderErrorMessage(data.detail || "Authentication Failed.");
+            renderErrorMessage((data && data.detail) || "Authentication Failed.");
+            return;
+        }
+
+        if (!res.ok || !data) {
+            renderErrorMessage((data && (data.detail || data.message)) || `Chatbot Gateway returned HTTP ${res.status}.`);
             return;
         }
 
@@ -151,6 +191,8 @@ async function sendChatMessage(query) {
     } catch (err) {
         if (typing) typing.hidden = true;
         renderErrorMessage("Cannot connect to Chatbot Gateway at " + baseUrl + ".");
+    } finally {
+        if (sendBtn) sendBtn.disabled = false;
     }
 }
 
@@ -164,8 +206,11 @@ function renderBotResponse(res) {
     let xaiHtml = "";
     if (res.xai_diagnosis && res.xai_diagnosis.prediction) {
         const xai = res.xai_diagnosis;
-        const isFail = xai.prediction.toLowerCase().includes("fail");
+        const isFail = String(xai.prediction).toLowerCase().includes("fail");
         const alertClass = isFail ? "xai-prediction-fail" : "xai-prediction-success";
+        const confidenceText = typeof xai.confidence === "number" && Number.isFinite(xai.confidence)
+            ? ` (${(xai.confidence * 100).toFixed(1)}% confidence)`
+            : "";
 
         let factorsList = "";
         if (xai.top_factors && xai.top_factors.length > 0) {
@@ -177,8 +222,8 @@ function renderBotResponse(res) {
         xaiHtml = `
             <div class="xai-badge-container">
                 <div class="xai-header">
-                    <span class="xai-heading"><i class="fa fa-sitemap" aria-hidden="true"></i> Explainable AI Decision Tree</span>
-                    <span class="xai-prediction ${alertClass}">${escapeHtml(xai.prediction.toUpperCase())} (${(xai.confidence * 100).toFixed(1)}% confidence)</span>
+                    <span class="xai-heading">${SITEMAP_ICON} Explainable AI Decision Tree</span>
+                    <span class="xai-prediction ${alertClass}">${escapeHtml(String(xai.prediction).toUpperCase())}${escapeHtml(confidenceText)}</span>
                 </div>
                 <div class="xai-root-cause"><strong>Root Cause:</strong> ${escapeHtml(xai.root_cause || 'Pattern identified')}</div>
                 ${factorsList ? `<ul class="xai-factors">${factorsList}</ul>` : ''}
@@ -187,11 +232,11 @@ function renderBotResponse(res) {
     }
 
     let suggestionsHtml = "";
-    if (payload.suggestions && payload.suggestions.length > 0) {
+    if (Array.isArray(payload.suggestions) && payload.suggestions.length > 0) {
         suggestionsHtml = `
             <div class="suggestions">
                 <small class="suggestions-label">Suggested:</small>
-                ${payload.suggestions.map(s => `<span class="suggestion-chip" onclick="sendPrompt('${escapeQuotes(s)}')">${escapeHtml(s)}</span>`).join("")}
+                ${payload.suggestions.map(s => `<button type="button" class="suggestion-chip" data-prompt="${escapeHtml(String(s))}">${escapeHtml(String(s))}</button>`).join("")}
             </div>
         `;
     }
@@ -199,7 +244,7 @@ function renderBotResponse(res) {
     let formattedContent = payload.content || "Analysis complete.";
     if (typeof marked !== "undefined" && marked.parse) {
         try {
-            formattedContent = marked.parse(formattedContent);
+            formattedContent = sanitizeHtml(marked.parse(formattedContent));
         } catch (e) {
             formattedContent = escapeHtml(formattedContent).replace(/\n/g, "<br/>");
         }
@@ -209,7 +254,7 @@ function renderBotResponse(res) {
 
     botDiv.innerHTML = `
         <div class="avatar-bot">
-            <i class="fa fa-user-circle" aria-hidden="true"></i>
+            ${BOT_AVATAR_ICON}
         </div>
         <div class="chat-bubble-bot">
             ${xaiHtml}
@@ -230,7 +275,7 @@ function renderErrorMessage(msg) {
     div.className = "message message-bot message-error";
     div.innerHTML = `
         <div class="avatar-bot avatar-error">
-            <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+            ${ERROR_ICON}
         </div>
         <div class="chat-bubble-bot">
             <strong>Error</strong>
@@ -243,27 +288,52 @@ function renderErrorMessage(msg) {
 
 function clearChat() {
     const feed = document.getElementById("chatFeed");
+    const root = document.getElementById("chatbotRoot");
+    const welcomeMessage = (root && root.dataset.welcomeMessage)
+        ? root.dataset.welcomeMessage
+        : "You can ask a question about campaign number analysis, explainable AI diagnoses, or system event logs.";
+
     feed.innerHTML = `
         <div class="message message-bot">
             <div class="avatar-bot">
-                <i class="fa fa-user-circle" aria-hidden="true"></i>
+                ${BOT_AVATAR_ICON}
             </div>
             <div class="chat-bubble-bot">
                 <div class="welcome-title">Chat Cleared</div>
-                <div class="small-text">
-                    You can ask a question about campaign number analysis, explainable AI diagnoses, or system event logs.
-                </div>
+                <div class="small-text">${escapeHtml(welcomeMessage)}</div>
             </div>
         </div>
     `;
+}
+
+function sanitizeHtml(html) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const blockedTags = ["script", "style", "iframe", "object", "embed", "link", "meta", "base", "form"];
+
+    doc.querySelectorAll(blockedTags.join(",")).forEach((el) => el.remove());
+
+    doc.body.querySelectorAll("*").forEach((el) => {
+        for (const attr of Array.from(el.attributes)) {
+            const name = attr.name.toLowerCase();
+            const value = attr.value.trim().toLowerCase();
+
+            if (name.startsWith("on") || name === "srcdoc") {
+                el.removeAttribute(attr.name);
+                continue;
+            }
+
+            if ((name === "href" || name === "src" || name === "xlink:href")
+                && (value.startsWith("javascript:") || value.startsWith("vbscript:") || value.startsWith("data:text/html"))) {
+                el.removeAttribute(attr.name);
+            }
+        }
+    });
+
+    return doc.body.innerHTML;
 }
 
 function escapeHtml(text) {
     const div = document.createElement("div");
     div.textContent = text;
     return div.innerHTML;
-}
-
-function escapeQuotes(text) {
-    return String(text).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }

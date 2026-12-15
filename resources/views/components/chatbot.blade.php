@@ -9,16 +9,20 @@
 ])
 
 @if ($includeAssets)
-    @once
-        <link rel="stylesheet" href="{{ route('chatbot-ui.assets', ['asset' => 'font-awesome/font-awesome.min.css']) }}">
-        <link rel="stylesheet" href="{{ route('chatbot-ui.assets', ['asset' => 'chatbot.css']) }}">
-        <script src="{{ route('chatbot-ui.assets', ['asset' => 'marked.js']) }}"></script>
+    @once('chatbot-ui-head-assets')
+        @if (! empty($chatbotInlineCss))
+            <style>{!! $chatbotInlineCss !!}</style>
+        @endif
+        @if (! empty($chatbotInlineMarkedJs))
+            <script>{!! $chatbotInlineMarkedJs !!}</script>
+        @endif
     @endonce
 @endif
 
 <div
     id="chatbotRoot"
     data-user-url="{{ route('chatbot-ui.user') }}"
+    data-welcome-message="{{ $welcomeMessage }}"
     {{ $attributes->merge(['class' => 'chatbot-widget']) }}
 >
     <button
@@ -29,14 +33,14 @@
         aria-expanded="false"
         aria-controls="chatbotPanel"
     >
-        <i class="fa fa-comments" aria-hidden="true"></i>
+        <span class="chatbot-icon chatbot-icon-message chatbot-icon-launcher" aria-hidden="true"></span>
     </button>
 
     <section id="chatbotPanel" class="chatbot-panel" aria-label="{{ $title }}" hidden>
         <header class="chatbot-header">
             <div class="chatbot-brand">
                 <div class="brand-icon">
-                    <i class="fa fa-user-circle" aria-hidden="true"></i>
+                    <span class="chatbot-icon chatbot-icon-bot" aria-hidden="true"></span>
                 </div>
                 <div class="chatbot-brand-copy">
                     <h2 class="chatbot-title">{{ $title }}</h2>
@@ -47,11 +51,11 @@
                 </div>
             </div>
             <div class="chatbot-actions">
-                <button type="button" class="chatbot-action-button" onclick="clearChat()" title="Clear conversation" aria-label="Clear conversation">
-                    <i class="fa fa-trash" aria-hidden="true"></i>
+                <button type="button" id="chatbotClear" class="chatbot-action-button" title="Clear conversation" aria-label="Clear conversation">
+                    <span class="chatbot-icon chatbot-icon-trash" aria-hidden="true"></span>
                 </button>
                 <button type="button" id="chatbotClose" class="chatbot-action-button" title="Close chat" aria-label="Close chat">
-                    <i class="fa fa-times" aria-hidden="true"></i>
+                    <span class="chatbot-icon chatbot-icon-close" aria-hidden="true"></span>
                 </button>
             </div>
         </header>
@@ -60,7 +64,7 @@
             <div class="chat-feed-wrapper" id="chatFeed">
                 <div class="message message-bot">
                     <div class="avatar-bot">
-                        <i class="fa fa-user-circle" aria-hidden="true"></i>
+                        <span class="chatbot-icon chatbot-icon-bot" aria-hidden="true"></span>
                     </div>
                     <div class="chat-bubble-bot">
                         <div class="welcome-title">{{ $welcomeTitle }}</div>
@@ -75,7 +79,7 @@
             </div>
 
             <div class="chat-input-wrapper">
-                <form id="chatForm" onsubmit="handleFormSubmit(event)" class="chat-form">
+                <form id="chatForm" class="chat-form">
                     <input
                         type="text"
                         id="messageInput"
@@ -85,7 +89,7 @@
                         required
                     />
                     <button type="submit" id="sendBtn" class="chat-send-button" aria-label="Send message">
-                        <i class="fa fa-paper-plane" aria-hidden="true"></i>
+                        <span class="chatbot-icon chatbot-icon-send" aria-hidden="true"></span>
                     </button>
                 </form>
             </div>
@@ -99,7 +103,9 @@
 </div>
 
 @if ($includeAssets)
-    @once
-        <script src="{{ route('chatbot-ui.assets', ['asset' => 'chatbot.js']) }}"></script>
+    @once('chatbot-ui-scripts')
+        @if (! empty($chatbotInlineJs))
+            <script>{!! $chatbotInlineJs !!}</script>
+        @endif
     @endonce
 @endif

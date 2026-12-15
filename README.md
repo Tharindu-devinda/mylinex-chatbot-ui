@@ -1,8 +1,10 @@
 # Laravel Chatbot UI
 
 This package adds a chatbot widget to successful HTML responses. The widget's
-CSS, JavaScript, and font files are served by the package. JSON responses,
-unsuccessful responses, and pages that already contain the widget are left
+CSS, JavaScript (`marked.umd.js` and `chat.js`), and inline SVG icons are
+embedded directly into the rendered widget HTML, so no CDN, no `vendor:publish`,
+and no extra asset routes are required. JSON responses, unsuccessful responses,
+AJAX/HTMX requests, and pages that already contain the widget are left
 unchanged.
 
 ## Installation from GitHub
@@ -42,11 +44,11 @@ Set the chatbot API URL in the Laravel application's `.env` file:
 CHATBOT_UI_API_BASE_URL=https://your-chatbot-api.example.com
 ```
 
-The package serves its assets through its registered asset route; no
-`vendor:publish` command is required.
-Font Awesome 4.7 is bundled locally for the widget icons, so no CDN is needed.
-Its CSS and font licenses are included in `licenses/`.
-The widget layout uses package CSS and does not require Bootstrap.
+The package embeds its CSS and JavaScript directly in the rendered widget, so no
+`vendor:publish` command or asset route is required.
+Widget icons are inline SVGs, and `marked` is bundled locally (`licenses/marked.LICENSE`),
+so no CDN is needed.
+The widget layout uses scoped package CSS and does not require Bootstrap.
 
 ## Authenticated user endpoint
 

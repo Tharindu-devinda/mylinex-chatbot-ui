@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $title ?? 'AI Assistant' }}</title>
-    <link rel="stylesheet" href="{{ route('chatbot-ui.assets', ['asset' => 'font-awesome/font-awesome.min.css']) }}">
-    <link rel="stylesheet" href="{{ route('chatbot-ui.assets', ['asset' => 'chatbot.css']) }}">
-    <script src="{{ route('chatbot-ui.assets', ['asset' => 'marked.js']) }}"></script>
+    @if (! empty($chatbotInlineCss))
+        <style>{!! $chatbotInlineCss !!}</style>
+    @endif
+    @if (! empty($chatbotInlineMarkedJs))
+        <script>{!! $chatbotInlineMarkedJs !!}</script>
+    @endif
 </head>
 <body class="chatbot-demo">
     <x-chatbot-ui::chatbot
@@ -19,6 +22,8 @@
         :include-assets="false"
     />
 
-    <script src="{{ route('chatbot-ui.assets', ['asset' => 'chatbot.js']) }}"></script>
+    @if (! empty($chatbotInlineJs))
+        <script>{!! $chatbotInlineJs !!}</script>
+    @endif
 </body>
 </html>

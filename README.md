@@ -38,17 +38,18 @@ Laravel automatically discovers the package's service provider.
 
 ## Configuration
 
-Place the Chatbot Gateway key file inside the Laravel project (for example,
-`storage/keys/gateway.key`), then set the gateway URL and key path in the
-Laravel application's `.env` file:
+Place the RSA private signing key inside the Laravel project (for example,
+`storage/keys/chatbot-private.pem`) and configure the Gateway URL and key path
+in the Laravel application's `.env` file. Configure the matching public key on
+the Gateway to verify signed requests:
 
 ```env
 CHATBOT_UI_API_BASE_URL=http://127.0.0.1:8002
 # Optional port override if CHATBOT_UI_API_BASE_URL omits the port:
 # CHATBOT_UI_GATEWAY_PORT=8002
-# Path to the gateway key file (relative to the Laravel project root, or absolute):
-CHATBOT_UI_PUBLIC_KEY_PATH=storage/keys/gateway.key
-# Optional fallback if providing the key directly in .env instead of a file:
+# Path to the RSA private signing key (relative to the Laravel project root, or absolute):
+CHATBOT_UI_PRIVATE_KEY_PATH=storage/keys/chatbot-private.pem
+# Optional Gateway API key header (separate from the RSA key pair):
 # CHATBOT_UI_API_KEY=your-secret-api-key
 ```
 
@@ -62,7 +63,7 @@ The widget layout uses scoped package CSS and does not require Bootstrap.
 
 The browser widget sends requests only to your Laravel backend, never directly to the Chatbot Gateway:
 
-* `POST /chatbot-ui/chat` (`web`, `auth`): verifies `Auth::user()`, validates `message`, reads the gateway key from `CHATBOT_UI_PUBLIC_KEY_PATH` (or `CHATBOT_UI_API_KEY`), and forwards a `POST {baseUrl}/api/v1/chat` request with the `X-API-Key` header and JSON body:
+* `POST /chatbot-ui/chat` (`web`, `auth`): verifies the signed-in Laravel user, validates `message`, signs a short-lived RS256 JWT with the configured private key, and forwards a `POST {baseUrl}/api/v1/chat` request with the JWT as a Bearer token and the message plus authenticated user details as JSON:
 
 ```json
 {
@@ -73,6 +74,11 @@ The browser widget sends requests only to your Laravel backend, never directly t
     }
 }
 ```
+
+The Gateway must verify the Bearer token with the matching RSA public key. The
+JWT signature authenticates the request; it does not encrypt the JSON body.
+Keep the private key on the Laravel server and use HTTPS for the Gateway
+connection.
 
 ## Manual component usage
 

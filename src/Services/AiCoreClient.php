@@ -2,9 +2,9 @@
 
 namespace Mylinex\ChatbotUi\Services;
 
+use DomainException;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -14,43 +14,43 @@ class AiCoreClient
         private readonly ?string $baseUrl = null,
         private readonly ?string $port = null,
         private readonly ?string $apiKey = null,
-        private readonly ?string $publicKeyPath = null,
+        private readonly ?string $privateKeyPath = null,
         private readonly ?string $basePath = null,
         private readonly int $timeout = 30,
     ) {
     }
 
     /**
-     * Forward a chat message and verified user details to the Chatbot Gateway.
+     * Sign and forward a chat message with verified user details to the Gateway.
      *
      * @param  array{id: mixed, name: mixed}  $authUser
      */
     public function sendMessage(string $message, array $authUser): Response
     {
-        $privateKey = File::get(storage_path('oauth-private.key'));
-
+        $url = $this->resolveBaseUrl() . '/api/v1/chat';
         $issuedAt = time();
-        $expirationTime = $issuedAt + (60 * 60); // Valid for 1 hour
-
         $payload = [
-            'iss' => config('app.url'), // Issuer
-            'sub' => $authUser['id'],         // Subject (User ID)
-            'iat' => $issuedAt,         // Issued at
-            'exp' => $expirationTime,   // Expiration time
-            // Add any custom claims you need below:
-            'email' => $authUser['name'],
+            'iss' => config('app.url'),
+            'sub' => (string) $authUser['id'],
+            'iat' => $issuedAt,
+            'exp' => $issuedAt + 300,
+            'name' => $authUser['name'],
         ];
 
+        try {
+            $jwt = JWT::encode($payload, $this->loadPrivateKey(), 'RS256');
+        } catch (DomainException $exception) {
+            throw new RuntimeException('Failed to sign the Chatbot Gateway request.', 0, $exception);
+        }
 
-        $jwt = JWT::encode($payload, $privateKey, 'RS256');
+        $pending = Http::timeout($this->timeout)
+            ->acceptJson()
+            ->withToken($jwt);
 
-        $url = $this->resolveBaseUrl() . '/api/v1/chat';
-        $key = $this->resolveApiKey();
-
-        $pending = Http::timeout($this->timeout)->acceptJson();
-        if ($key !== '') {
+        $apiKey = trim((string) ($this->apiKey ?? ''));
+        if ($apiKey !== '') {
             $pending = $pending->withHeaders([
-                'X-API-Key' => $key,
+                'X-API-Key' => $apiKey,
             ]);
         }
 
@@ -84,30 +84,24 @@ class AiCoreClient
         return sprintf('%s://%s%s%s', $parts['scheme'], $parts['host'], $effectivePort, $path);
     }
 
-    public function resolveApiKey(): string
+    private function loadPrivateKey(): string
     {
-        $path = trim((string) ($this->publicKeyPath ?? ''));
-        if ($path !== '') {
-            $resolvedPath = $this->resolveFilePath($path);
-
-            if (! is_file($resolvedPath)) {
-                throw new RuntimeException(sprintf('Chatbot Gateway key file not found at [%s].', $resolvedPath));
-            }
-
-            $contents = file_get_contents($resolvedPath);
-            if ($contents === false || trim($contents) === '') {
-                throw new RuntimeException(sprintf('Chatbot Gateway key file [%s] is empty or unreadable.', $resolvedPath));
-            }
-
-            return trim($contents);
+        $path = trim((string) ($this->privateKeyPath ?? ''));
+        if ($path === '') {
+            throw new RuntimeException('Chatbot signing key path is not configured (CHATBOT_UI_PRIVATE_KEY_PATH).');
         }
 
-        $inlineKey = trim((string) ($this->apiKey ?? ''));
-        if ($inlineKey !== '') {
-            return $inlineKey;
+        $resolvedPath = $this->resolveFilePath($path);
+        if (! is_file($resolvedPath) || ! is_readable($resolvedPath)) {
+            throw new RuntimeException(sprintf('Chatbot signing key file is missing or unreadable at [%s].', $resolvedPath));
         }
 
-        throw new RuntimeException('Chatbot Gateway key path is not configured (CHATBOT_UI_PUBLIC_KEY_PATH).');
+        $privateKey = file_get_contents($resolvedPath);
+        if ($privateKey === false || trim($privateKey) === '') {
+            throw new RuntimeException(sprintf('Chatbot signing key file [%s] is empty or unreadable.', $resolvedPath));
+        }
+
+        return $privateKey;
     }
 
     public function resolveFilePath(string $path): string

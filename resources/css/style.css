@@ -147,7 +147,6 @@
 }
 
 .chatbot-widget .chatbot-brand,
-.chatbot-widget .chatbot-connection,
 .chatbot-widget .chatbot-actions {
     display: flex;
     align-items: center;
@@ -167,11 +166,6 @@
     color: var(--chatbot-text-dark);
     font-size: 0.95rem;
     font-weight: 700;
-}
-
-.chatbot-widget .chatbot-connection {
-    gap: 6px;
-    margin-top: 3px;
 }
 
 .chatbot-widget .chatbot-actions {
@@ -263,36 +257,6 @@
 .chatbot-widget .avatar-bot .chatbot-icon {
     width: 18px;
     height: 18px;
-}
-
-.chatbot-widget .status-dot {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-}
-
-.chatbot-widget .status-dot.online {
-    background-color: #10b981;
-    box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
-}
-
-.chatbot-widget .status-dot.offline {
-    background-color: #ef4444;
-    box-shadow: 0 0 6px rgba(239, 68, 68, 0.5);
-}
-
-.chatbot-widget .status-text {
-    color: var(--chatbot-text-muted);
-    font-size: 0.75rem;
-}
-
-.chatbot-widget .status-text-online {
-    color: #198754;
-}
-
-.chatbot-widget .status-text-offline {
-    color: #dc3545;
 }
 
 .chatbot-widget .avatar-bot {

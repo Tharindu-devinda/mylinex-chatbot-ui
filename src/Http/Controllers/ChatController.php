@@ -1,0 +1,60 @@
+<?php
+
+namespace Mylinex\ChatbotUi\Http\Controllers;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Mylinex\ChatbotUi\Services\AiCoreClient;
+use RuntimeException;
+
+class ChatController
+{
+    public function __invoke(Request $request, AiCoreClient $aiCoreClient): JsonResponse
+    {
+        $user = Auth::user();
+        // if (! $user) {
+        //     return response()->json(['detail' => 'Unauthenticated.'], 401);
+        // }
+
+        $validated = $request->validate([
+            'message' => ['required', 'string', 'max:10000'],
+        ]);
+
+        $message = trim($validated['message']);
+        // if ($message === '') {
+        //     return response()->json([
+        //         'detail' => 'Message cannot be empty.',
+        //     ], 422);
+        // }
+
+        $authUser = [
+            'id' => 1,
+            'name' => "test@user.com",
+        ];
+
+        try {
+            $upstream = $aiCoreClient->sendMessage($message, $authUser);
+        } catch (ConnectionException) {
+            return response()->json([
+                'detail' => 'Cannot connect to Chatbot Gateway.',
+            ], 502);
+        } catch (RuntimeException $e) {
+            return response()->json([
+                'detail' => $e->getMessage(),
+            ], 500);
+        }
+
+        $decoded = $upstream->json();
+        $status = $upstream->status();
+
+        if (is_array($decoded)) {
+            return response()->json($decoded, $status);
+        }
+
+        return response()->json([
+            'detail' => sprintf('Chatbot Gateway returned HTTP %d.', $status),
+        ], $status >= 400 ? $status : 502);
+    }
+}

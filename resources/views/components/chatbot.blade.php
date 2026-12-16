@@ -21,7 +21,9 @@
 
 <div
     id="chatbotRoot"
-    data-user-url="{{ route('chatbot-ui.user') }}"
+    data-user-name="{{ auth()->user()?->name ?? '' }}"
+    data-chat-url="{{ route('chatbot-ui.chat') }}"
+    data-csrf-token="{{ csrf_token() }}"
     {{ $attributes->merge(['class' => 'chatbot-widget']) }}
 >
     <button
@@ -43,10 +45,6 @@
                 </div>
                 <div class="chatbot-brand-copy">
                     <h2 class="chatbot-title">{{ $title }}</h2>
-                    <div class="chatbot-connection">
-                        <span id="connectionDot" class="status-dot online"></span>
-                        <small id="connectionText" class="status-text">Connected</small>
-                    </div>
                 </div>
             </div>
             <div class="chatbot-actions">
@@ -148,11 +146,6 @@
             </div>
         </div>
     </template>
-
-    <input type="hidden" id="apiBaseUrl" value="{{ $apiBaseUrl }}">
-    @if (! empty($apiKey))
-        <input type="hidden" id="chatbotApiKey" value="{{ $apiKey }}">
-    @endif
 </div>
 
 @if ($includeAssets)

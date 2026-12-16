@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Mylinex\ChatbotUi\Listeners\InjectChatbotWidget;
+use Mylinex\ChatbotUi\Services\AiCoreClient;
 
 class ChatbotUiServiceProvider extends ServiceProvider
 {
@@ -22,6 +23,20 @@ class ChatbotUiServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__ . '/../config/chatbot-ui.php', 'chatbot-ui');
+
+        $this->app->singleton(AiCoreClient::class, function ($app): AiCoreClient {
+            $config = $app['config']->get('chatbot-ui', []);
+            $port = $config['gateway_port'] ?? $config['ai_core_port'] ?? null;
+
+            return new AiCoreClient(
+                baseUrl: $config['api_base_url'] ?? null,
+                port: $port !== null ? (string) $port : null,
+                apiKey: $config['api_key'] ?? null,
+                publicKeyPath: $config['public_key_path'] ?? null,
+                basePath: method_exists($app, 'basePath') ? $app->basePath() : null,
+                timeout: (int) ($config['timeout'] ?? 30),
+            );
+        });
     }
 
     public function boot(): void

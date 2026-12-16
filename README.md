@@ -38,39 +38,41 @@ Laravel automatically discovers the package's service provider.
 
 ## Configuration
 
-Set the chatbot API URL in the Laravel application's `.env` file:
+Place the Chatbot Gateway key file inside the Laravel project (for example,
+`storage/keys/gateway.key`), then set the gateway URL and key path in the
+Laravel application's `.env` file:
 
 ```env
-CHATBOT_UI_API_BASE_URL=https://your-chatbot-api.example.com
+CHATBOT_UI_API_BASE_URL=http://127.0.0.1:8002
+# Optional port override if CHATBOT_UI_API_BASE_URL omits the port:
+# CHATBOT_UI_GATEWAY_PORT=8002
+# Path to the gateway key file (relative to the Laravel project root, or absolute):
+CHATBOT_UI_PUBLIC_KEY_PATH=storage/keys/gateway.key
+# Optional fallback if providing the key directly in .env instead of a file:
+# CHATBOT_UI_API_KEY=your-secret-api-key
 ```
 
 The package embeds its CSS and JavaScript directly in the rendered widget, so no
 `vendor:publish` command or asset route is required.
-Widget icons are inline SVGs, and `marked` is bundled locally (`licenses/marked.LICENSE`),
-so no CDN is needed.
+Widget icons use SVG files from `resources/images/` (`mask-image`) and CSS, and
+`marked` is bundled locally (`licenses/marked.LICENSE`), so no CDN is needed.
 The widget layout uses scoped package CSS and does not require Bootstrap.
 
-## Authenticated user endpoint
+## Backend endpoints & Chatbot Gateway integration
 
-The package provides `GET /chatbot-ui/user` for the currently authenticated
-Laravel user. The route uses the application's `web` and `auth` middleware, so
-the request must use the same session and default authentication guard as the
-Laravel app.
+The browser widget sends requests only to your Laravel backend, never directly to the Chatbot Gateway:
 
-The response contains the authenticated user's ID and name under the
-`authuser` key:
+* `POST /chatbot-ui/chat` (`web`, `auth`): verifies `Auth::user()`, validates `message`, reads the gateway key from `CHATBOT_UI_PUBLIC_KEY_PATH` (or `CHATBOT_UI_API_KEY`), and forwards a `POST {baseUrl}/api/v1/chat` request with the `X-API-Key` header and JSON body:
 
 ```json
 {
+    "message": "User message",
     "authuser": {
         "id": 1,
         "name": "Example User"
     }
 }
 ```
-
-The chatbot widget calls this endpoint to display the authenticated user's
-name; it does not return the full user model.
 
 ## Manual component usage
 

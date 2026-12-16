@@ -1,17 +1,16 @@
 let currentUserName = "";
 
-function getApiBaseUrl() {
-    const input = document.getElementById("apiBaseUrl");
-    let url = (input && input.value.trim()) ? input.value.trim() : window.location.origin;
-    if (url.endsWith("/")) {
-        url = url.slice(0, -1);
-    }
-    return url;
-}
+function getChatbotConfig() {
+    const root = document.getElementById("chatbotRoot");
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
 
-function getOptionalApiKey() {
-    const input = document.getElementById("chatbotApiKey");
-    return (input && input.value.trim()) ? input.value.trim() : "";
+    return {
+        userName: root && root.dataset.userName ? root.dataset.userName : "",
+        chatUrl: root && root.dataset.chatUrl ? root.dataset.chatUrl : "/chatbot-ui/chat",
+        csrfToken: (root && root.dataset.csrfToken)
+            ? root.dataset.csrfToken
+            : (csrfMeta ? csrfMeta.getAttribute("content") || "" : ""),
+    };
 }
 
 function cloneTemplate(templateId) {
@@ -23,11 +22,8 @@ function cloneTemplate(templateId) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-    const root = document.getElementById("chatbotRoot");
-    if (root && root.dataset.userUrl) {
-        loadCurrentUserName(root.dataset.userUrl)
-            .catch((error) => console.error("Could not load the authenticated user's name.", error));
-    }
+    const config = getChatbotConfig();
+    currentUserName = config.userName;
 
     const toggle = document.getElementById("chatbotToggle");
     const close = document.getElementById("chatbotClose");
@@ -48,9 +44,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    checkServiceHealth();
-    setInterval(checkServiceHealth, 15000);
-
     document.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;
         const panel = document.getElementById("chatbotPanel");
@@ -59,27 +52,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 });
-
-async function loadCurrentUserName(userUrl) {
-    const response = await fetch(userUrl, {
-        headers: {
-            "Accept": "application/json"
-        }
-    });
-
-    if (response.status === 401) return;
-    if (!response.ok) {
-        throw new Error(`User endpoint returned HTTP ${response.status}.`);
-    }
-
-    const contentType = response.headers.get("Content-Type") || "";
-    if (!contentType.includes("application/json")) return;
-
-    const data = await response.json();
-    if (data.authuser && typeof data.authuser.name === "string") {
-        currentUserName = data.authuser.name;
-    }
-}
 
 function toggleChat(forceOpen) {
     const panel = document.getElementById("chatbotPanel");
@@ -98,26 +70,6 @@ function toggleChat(forceOpen) {
         if (msgInput) msgInput.focus();
     } else {
         toggle.focus();
-    }
-}
-
-async function checkServiceHealth() {
-    const baseUrl = getApiBaseUrl();
-    try {
-        const res = await fetch(`${baseUrl}/health`);
-        updateConnectionStatus(res.ok, res.ok ? "Connected" : "Service Error");
-    } catch (e) {
-        updateConnectionStatus(false, "Disconnected");
-    }
-}
-
-function updateConnectionStatus(isOnline, text) {
-    const dot = document.getElementById("connectionDot");
-    const txt = document.getElementById("connectionText");
-    if (dot) dot.className = `status-dot ${isOnline ? "online" : "offline"}`;
-    if (txt) {
-        txt.textContent = text;
-        txt.className = `status-text ${isOnline ? "status-text-online" : "status-text-offline"}`;
     }
 }
 
@@ -154,7 +106,7 @@ async function sendChatMessage(query) {
     const feed = document.getElementById("chatFeed");
     const typing = document.getElementById("typingIndicator");
     const sendBtn = document.getElementById("sendBtn");
-    const baseUrl = getApiBaseUrl();
+    const { chatUrl, csrfToken } = getChatbotConfig();
 
     appendUserMessage(query);
 
@@ -164,15 +116,17 @@ async function sendChatMessage(query) {
 
     try {
         const headers = {
-            "Content-Type": "application/json"
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest"
         };
-        const apiKey = getOptionalApiKey();
-        if (apiKey) {
-            headers["X-API-Key"] = apiKey;
+        if (csrfToken) {
+            headers["X-CSRF-TOKEN"] = csrfToken;
         }
 
-        const res = await fetch(`${baseUrl}/api/v1/chat`, {
+        const res = await fetch(chatUrl, {
             method: "POST",
+            credentials: "same-origin",
             headers: headers,
             body: JSON.stringify({ message: query })
         });
@@ -187,12 +141,17 @@ async function sendChatMessage(query) {
         if (typing) typing.hidden = true;
 
         if (res.status === 401) {
-            renderErrorMessage((data && data.detail) || "Authentication Failed.");
+            renderErrorMessage((data && (data.detail || data.message)) || "Authentication required. Please sign in and try again.");
+            return;
+        }
+
+        if (res.status === 419) {
+            renderErrorMessage("Session expired. Please refresh the page and try again.");
             return;
         }
 
         if (!res.ok || !data) {
-            renderErrorMessage((data && (data.detail || data.message)) || `Chatbot Gateway returned HTTP ${res.status}.`);
+            renderErrorMessage((data && (data.detail || data.message)) || `Chatbot service returned HTTP ${res.status}.`);
             return;
         }
 
@@ -200,7 +159,7 @@ async function sendChatMessage(query) {
 
     } catch (err) {
         if (typing) typing.hidden = true;
-        renderErrorMessage("Cannot connect to Chatbot Gateway at " + baseUrl + ".");
+        renderErrorMessage("Cannot reach the application chat endpoint.");
     } finally {
         if (sendBtn) sendBtn.disabled = false;
     }

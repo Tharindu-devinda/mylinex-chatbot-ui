@@ -1,8 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Mylinex\ChatbotUi\Http\Controllers\AuthenticatedUserController;
+use Mylinex\ChatbotUi\Http\Controllers\ChatController;
 
-Route::middleware(['web', 'auth'])
-    ->get('/chatbot-ui/user', AuthenticatedUserController::class)
-    ->name('chatbot-ui.user');
+Route::post('/chatbot-ui/chat', ChatController::class)
+    ->name('chatbot-ui.chat');

@@ -3,19 +3,21 @@
 namespace Mylinex\ChatbotUi\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class AuthenticatedUserController
 {
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(): JsonResponse
     {
-        $user = $request->user();
-        abort_unless($user, 401);
+        $user = Auth::user();
+        if (! $user) {
+            return response()->json(['detail' => 'Unauthenticated.'], 401);
+        }
 
         return response()->json([
             'authuser' => [
-                'id' => $user->getAuthIdentifier(),
-                'name' => data_get($user, 'name'),
+                'id' => $user->id,
+                'name' => $user->name,
             ],
         ]);
     }

@@ -14,6 +14,7 @@ class AiCoreClient
         private readonly ?string $baseUrl = null,
         private readonly ?string $privateKeyPath = null,
         private readonly int $timeout = 30,
+        private readonly int $jwtTtlSeconds = 300,
     ) {
     }
 
@@ -37,7 +38,7 @@ class AiCoreClient
             'iss' => config('app.url'),
             'sub' => (string) $authUser['id'],
             'iat' => $issuedAt,
-            'exp' => $issuedAt + 300,
+            'exp' => $issuedAt + $this->jwtTtlSeconds,
         ];
 
         try {

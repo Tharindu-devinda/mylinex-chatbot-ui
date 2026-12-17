@@ -31,6 +31,7 @@ class ChatbotUiServiceProvider extends ServiceProvider
                 baseUrl: $config['api_base_url'] ?? null,
                 privateKeyPath: $config['private_key_path'] ?? null,
                 timeout: (int) ($config['timeout'] ?? 30),
+                jwtTtlSeconds: (int) ($config['jwt_ttl_seconds'] ?? 300),
             );
         });
     }

@@ -47,6 +47,8 @@ the Gateway to verify signed requests:
 CHATBOT_UI_API_BASE_URL=http://127.0.0.1:8002
 # Path to the RSA private signing key (relative to the Laravel project root, or absolute):
 CHATBOT_UI_PRIVATE_KEY_PATH=storage/keys/chatbot-private.pem
+# JWT lifetime in seconds (defaults to 300):
+CHATBOT_UI_JWT_TTL_SECONDS=300
 ```
 
 The package embeds its CSS and JavaScript directly in the rendered widget, so no
@@ -75,11 +77,9 @@ The browser widget sends requests only to your Laravel backend, never directly t
 }
 ```
 
-The JWT also includes the authenticated user's ID, billing account ID,
-corporation ID, department ID, and email as claims.
-
 The Gateway must verify the Bearer token with the matching RSA public key. The
-JWT signature authenticates the request; it does not encrypt the JSON body.
+JWT's `sub` claim identifies the authenticated user; the other user details are
+sent in the `authuser` JSON object. JWT signing does not encrypt the JSON body.
 Keep the private key on the Laravel server and use HTTPS for the Gateway
 connection.
 

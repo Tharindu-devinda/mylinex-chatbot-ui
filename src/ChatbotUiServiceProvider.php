@@ -26,14 +26,11 @@ class ChatbotUiServiceProvider extends ServiceProvider
 
         $this->app->singleton(AiCoreClient::class, function ($app): AiCoreClient {
             $config = $app['config']->get('chatbot-ui', []);
-            $port = $config['gateway_port'] ?? $config['ai_core_port'] ?? null;
 
             return new AiCoreClient(
                 baseUrl: $config['api_base_url'] ?? null,
-                port: $port !== null ? (string) $port : null,
                 apiKey: $config['api_key'] ?? null,
                 privateKeyPath: $config['private_key_path'] ?? null,
-                basePath: method_exists($app, 'basePath') ? $app->basePath() : null,
                 timeout: (int) ($config['timeout'] ?? 30),
             );
         });

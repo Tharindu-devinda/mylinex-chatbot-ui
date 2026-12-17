@@ -70,10 +70,17 @@ The browser widget sends requests only to your Laravel backend, never directly t
     "message": "User message",
     "authuser": {
         "id": 1,
+        "billing_account_id": 10,
+        "corporation_id": 20,
+        "department_id": 30,
+        "email": "user@example.com",
         "name": "Example User"
     }
 }
 ```
+
+The JWT also includes the authenticated user's ID, billing account ID,
+corporation ID, department ID, and email as claims.
 
 The Gateway must verify the Bearer token with the matching RSA public key. The
 JWT signature authenticates the request; it does not encrypt the JSON body.

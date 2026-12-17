@@ -31,6 +31,10 @@ class ChatController
 
         $authUser = [
             'id' => $user->getAuthIdentifier(),
+            'billing_account_id' => data_get($user, 'billing_account_id'),
+            'corporation_id' => data_get($user, 'corporation_id'),
+            'department_id' => data_get($user, 'department_id'),
+            'email' => data_get($user, 'email'),
             'name' => data_get($user, 'name'),
         ];
 

@@ -38,7 +38,7 @@ class ChatController
         }
 
         $authUser = [
-            'id' => $user->getAuthIdentifier(),
+            'id' => $user->id,
         ];
 
         try {

@@ -29,7 +29,6 @@ class ChatbotUiServiceProvider extends ServiceProvider
 
             return new AiCoreClient(
                 baseUrl: $config['api_base_url'] ?? null,
-                apiKey: $config['api_key'] ?? null,
                 privateKeyPath: $config['private_key_path'] ?? null,
                 timeout: (int) ($config['timeout'] ?? 30),
             );

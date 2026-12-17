@@ -12,7 +12,6 @@ class AiCoreClient
 {
     public function __construct(
         private readonly ?string $baseUrl = null,
-        private readonly ?string $apiKey = null,
         private readonly ?string $privateKeyPath = null,
         private readonly int $timeout = 30,
     ) {
@@ -67,13 +66,6 @@ class AiCoreClient
         $pending = Http::timeout($this->timeout)
             ->acceptJson()
             ->withToken($jwt);
-
-        $apiKey = trim((string) ($this->apiKey ?? ''));
-        if ($apiKey !== '') {
-            $pending = $pending->withHeaders([
-                'X-API-Key' => $apiKey,
-            ]);
-        }
 
         return $pending->post($url, [
             'message' => $message,

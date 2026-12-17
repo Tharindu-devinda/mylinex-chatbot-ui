@@ -45,12 +45,8 @@ the Gateway to verify signed requests:
 
 ```env
 CHATBOT_UI_API_BASE_URL=http://127.0.0.1:8002
-# Optional port override if CHATBOT_UI_API_BASE_URL omits the port:
-# CHATBOT_UI_GATEWAY_PORT=8002
 # Path to the RSA private signing key (relative to the Laravel project root, or absolute):
 CHATBOT_UI_PRIVATE_KEY_PATH=storage/keys/chatbot-private.pem
-# Optional Gateway API key header (separate from the RSA key pair):
-# CHATBOT_UI_API_KEY=your-secret-api-key
 ```
 
 The package embeds its CSS and JavaScript directly in the rendered widget, so no

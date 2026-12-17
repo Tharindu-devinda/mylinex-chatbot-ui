@@ -21,12 +21,7 @@ class AiCoreClient
      * Sign and forward a chat message with verified user details to the Gateway.
      *
      * @param  array{
-     *     id: mixed,
-     *     billing_account_id: mixed,
-     *     corporation_id: mixed,
-     *     department_id: mixed,
-     *     email: mixed,
-     *     name: mixed
+     *     id: mixed
      * }  $authUser
      */
     public function sendMessage(string $message, array $authUser): Response
@@ -41,14 +36,8 @@ class AiCoreClient
         $payload = [
             'iss' => config('app.url'),
             'sub' => (string) $authUser['id'],
-            'user_id' => $authUser['id'],
-            'billing_account_id' => $authUser['billing_account_id'],
-            'corporation_id' => $authUser['corporation_id'],
-            'department_id' => $authUser['department_id'],
-            'email' => $authUser['email'],
             'iat' => $issuedAt,
             'exp' => $issuedAt + 300,
-            'name' => $authUser['name'],
         ];
 
         try {

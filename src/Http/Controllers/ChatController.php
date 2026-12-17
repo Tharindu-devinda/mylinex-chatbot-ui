@@ -5,15 +5,23 @@ namespace Mylinex\ChatbotUi\Http\Controllers;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Mylinex\ChatbotUi\Services\AiCoreClient;
 use RuntimeException;
 
 class ChatController
 {
+    /**
+     * Handle the incoming chat message request.
+     *
+     * @param  Request  $request
+     * @param  AiCoreClient  $aiCoreClient
+     * @return JsonResponse
+     */
     public function __invoke(Request $request, AiCoreClient $aiCoreClient): JsonResponse
     {
-        $user = $request->user();
+        $user = Auth::user();
         if (! $user) {
             return response()->json(['detail' => 'Unauthenticated.'], 401);
         }
@@ -31,11 +39,6 @@ class ChatController
 
         $authUser = [
             'id' => $user->getAuthIdentifier(),
-            'billing_account_id' => data_get($user, 'billing_account_id'),
-            'corporation_id' => data_get($user, 'corporation_id'),
-            'department_id' => data_get($user, 'department_id'),
-            'email' => data_get($user, 'email'),
-            'name' => data_get($user, 'name'),
         ];
 
         try {

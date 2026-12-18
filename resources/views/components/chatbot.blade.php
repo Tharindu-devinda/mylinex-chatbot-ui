@@ -21,7 +21,6 @@
 
 <div
     id="chatbotRoot"
-    data-user-name="{{ auth()->user()?->name ?? '' }}"
     data-chat-url="{{ route('chatbot-ui.chat') }}"
     data-csrf-token="{{ csrf_token() }}"
     {{ $attributes->merge(['class' => 'chatbot-widget']) }}
@@ -98,7 +97,6 @@
             <div class="chat-bubble-user">
                 <div class="user-message-text"></div>
             </div>
-            <div class="avatar-user"></div>
         </div>
     </template>
 

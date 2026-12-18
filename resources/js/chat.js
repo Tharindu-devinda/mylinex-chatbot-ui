@@ -1,11 +1,8 @@
-let currentUserName = "";
-
 function getChatbotConfig() {
     const root = document.getElementById("chatbotRoot");
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
 
     return {
-        userName: root && root.dataset.userName ? root.dataset.userName : "",
         chatUrl: root && root.dataset.chatUrl ? root.dataset.chatUrl : "/chatbot-ui/chat",
         csrfToken: (root && root.dataset.csrfToken)
             ? root.dataset.csrfToken
@@ -22,9 +19,6 @@ function cloneTemplate(templateId) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-    const config = getChatbotConfig();
-    currentUserName = config.userName;
-
     const toggle = document.getElementById("chatbotToggle");
     const close = document.getElementById("chatbotClose");
     const clear = document.getElementById("chatbotClear");
@@ -91,12 +85,9 @@ function appendUserMessage(query) {
     const userNode = cloneTemplate("chatbotUserMessageTemplate");
     if (!feed || !userNode) return;
 
-    const userInitial = currentUserName ? currentUserName.charAt(0).toUpperCase() : "U";
     const textEl = userNode.querySelector(".user-message-text");
-    const avatarEl = userNode.querySelector(".avatar-user");
 
     if (textEl) textEl.textContent = query;
-    if (avatarEl) avatarEl.textContent = userInitial;
 
     feed.appendChild(userNode);
     feed.scrollTop = feed.scrollHeight;

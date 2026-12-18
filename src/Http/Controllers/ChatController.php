@@ -6,14 +6,13 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Mylinex\ChatbotUi\Services\AiCoreClient;
 use RuntimeException;
 
 class ChatController
 {
     /**
-     * Handle the incoming chat message request.
+     * Forward an authenticated user's validated message to the Chatbot Gateway
      *
      * @param  Request  $request
      * @param  AiCoreClient  $aiCoreClient
@@ -43,19 +42,11 @@ class ChatController
 
         try {
             $upstream = $aiCoreClient->sendMessage($message, $authUser);
-        } catch (ConnectionException $exception) {
-            Log::warning('Could not connect to the Chatbot Gateway.', [
-                'exception' => $exception,
-            ]);
-
+        } catch (ConnectionException) {
             return response()->json([
                 'detail' => 'Cannot connect to Chatbot Gateway.',
             ], 502);
-        } catch (RuntimeException $exception) {
-            Log::error('Could not prepare or send the Chatbot Gateway request.', [
-                'exception' => $exception,
-            ]);
-
+        } catch (RuntimeException) {
             return response()->json([
                 'detail' => 'Chatbot Gateway request could not be completed.',
             ], 500);

@@ -64,12 +64,5 @@ class AiCoreClient
             throw new RuntimeException('Failed to sign the Chatbot Gateway request.', 0, $exception);
         }
 
-        $pending = Http::timeout($this->timeout)
-            ->acceptJson();
-
-        return $pending->post($url, [
-            'message' => $message,
-            'authuser' => $authUser,
-        ]);
     }
 }

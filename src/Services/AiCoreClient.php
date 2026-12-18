@@ -5,6 +5,7 @@ namespace Mylinex\ChatbotUi\Services;
 use DomainException;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -48,14 +49,23 @@ class AiCoreClient
             }
 
             $privateKey = file_get_contents($keyPath);
-            $jwt = JWT::encode($payload, $privateKey, 'RS256');
+
+            $jwt = Cache::remember('access_token', $this->jwtTtlSeconds, function () use ($payload, $privateKey) {
+                return JWT::encode($payload, $privateKey, 'RS256');
+            });
+
+            return Http::timeout($this->timeout)->acceptJson()->withCookies([
+                'access_token' => $jwt
+            ], 'localhost')->post($url, [
+                'message' => $message,
+                'authuser' => $authUser,
+            ]);
         } catch (DomainException $exception) {
             throw new RuntimeException('Failed to sign the Chatbot Gateway request.', 0, $exception);
         }
 
         $pending = Http::timeout($this->timeout)
-            ->acceptJson()
-            ->withToken($jwt);
+            ->acceptJson();
 
         return $pending->post($url, [
             'message' => $message,

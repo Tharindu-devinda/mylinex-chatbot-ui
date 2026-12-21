@@ -1,0 +1,12 @@
+/node_modules/
+/vendor/
+/composer.lock
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# OS-generated files
+.DS_Store
+Thumbs.db

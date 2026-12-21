@@ -2,86 +2,56 @@
 
 This package adds a chatbot widget to successful HTML responses. The widget's
 CSS, JavaScript (`marked.umd.js` and `chat.js`), and inline SVG icons are
-embedded directly into the rendered widget HTML, so no CDN, no `vendor:publish`,
-and no extra asset routes are required. JSON responses, unsuccessful responses,
+embedded directly into the rendered widget HTML, so no CDN, `vendor:publish`,
+or extra asset routes are required. JSON responses, unsuccessful responses,
 AJAX/HTMX requests, and pages that already contain the widget are left
 unchanged.
 
-## Installation from GitHub
+## Installation
 
-In the Laravel application's root `composer.json`, add the package repository:
-
-```json
-{
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/Tharindu-devinda/mylinex-chatbot-ui"
-        }
-    ]
-}
-```
-
-If the application already has a `repositories` section, add this entry to its
-existing list. Then install the package from the application root:
+Configure the package source in the Laravel application's Composer
+configuration according to your deployment. Then install the package from the
+application root:
 
 ```bash
 composer require mylinex/chatbot-ui:dev-main
 ```
 
-This command assumes the package's branch is named `main`. If you use another
-branch, replace `dev-main` with `dev-<branch-name>` (for example,
-`dev-develop`). For a private repository, make sure Composer has access to it
-through your GitHub credentials.
-
-Laravel automatically discovers the package's service provider.
+Change the version constraint if you install a different package branch or
+release. Laravel automatically discovers the package's service provider.
 
 ## Configuration
 
-Place the RSA private signing key inside the Laravel project (for example,
-`storage/keys/chatbot-private.pem`) and configure the Gateway URL and key path
-in the Laravel application's `.env` file. Configure the matching public key on
-the Gateway to verify signed requests:
+Set these environment variables in the Laravel application or deployment
+configuration. Do not commit deployment-specific values or private keys:
 
-```env
-CHATBOT_UI_API_BASE_URL=http://127.0.0.1:8002
-# Path to the RSA private signing key (relative to the Laravel project root, or absolute):
-CHATBOT_UI_PRIVATE_KEY_PATH=storage/keys/chatbot-private.pem
-# JWT lifetime in seconds (defaults to 300):
-CHATBOT_UI_JWT_TTL_SECONDS=300
-```
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `CHATBOT_UI_API_BASE_URL` | Chatbot Gateway base address | None |
+| `CHATBOT_UI_PRIVATE_KEY_PATH` | Path to the RSA private signing key, relative to the Laravel project root or absolute | None |
+| `CHATBOT_UI_TIMEOUT` | Gateway request timeout in seconds | `30` |
+| `CHATBOT_UI_JWT_TTL_SECONDS` | JWT lifetime in seconds | `300` |
 
-The package embeds its CSS and JavaScript directly in the rendered widget, so no
-`vendor:publish` command or asset route is required.
-Widget icons use SVG files from `resources/images/` (`mask-image`) and CSS, and
-`marked` is bundled locally (`licenses/marked.LICENSE`), so no CDN is needed.
-The widget layout uses scoped package CSS and does not require Bootstrap.
+Keep the RSA private key on the Laravel server and configure the corresponding
+public key on the Gateway. The widget's styles and scripts are embedded in the
+rendered HTML; no asset publishing step is required.
 
-## Backend endpoints & Chatbot Gateway integration
+## Chat integration
 
-The browser widget sends requests only to your Laravel backend, never directly to the Chatbot Gateway:
+The browser sends chat messages to the package's authenticated Laravel route.
+The controller validates the message, then the Gateway client signs a
+short-lived RS256 JWT and forwards the message together with the authenticated
+Laravel user model as the `authuser` JSON object. The JWT subject identifies
+the user's authentication identifier.
 
-* `POST /chatbot-ui/chat` (`web`, `auth`): verifies the signed-in Laravel user, validates `message`, signs a short-lived RS256 JWT with the configured private key, and forwards a `POST {baseUrl}/api/v1/chat` request with the JWT as a Bearer token and the message plus authenticated user details as JSON:
+The user model is serialized according to Laravel's JSON serialization rules.
+Only send attributes the Gateway is authorized to receive; configure hidden
+attributes on the user model to exclude secrets. The JWT signature does not
+encrypt the request body. Use HTTPS for communication with the Gateway.
 
-```json
-{
-    "message": "User message",
-    "authuser": {
-        "id": 1,
-        "billing_account_id": 10,
-        "corporation_id": 20,
-        "department_id": 30,
-        "email": "user@example.com",
-        "name": "Example User"
-    }
-}
-```
-
-The Gateway must verify the Bearer token with the matching RSA public key. The
-JWT's `sub` claim identifies the authenticated user; the other user details are
-sent in the `authuser` JSON object. JWT signing does not encrypt the JSON body.
-Keep the private key on the Laravel server and use HTTPS for the Gateway
-connection.
+The Gateway must verify the JWT using the matching public key. Keep private
+keys and deployment-specific Gateway addresses in secure configuration, not
+in this public repository.
 
 ## Manual component usage
 

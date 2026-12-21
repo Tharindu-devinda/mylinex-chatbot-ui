@@ -4,6 +4,7 @@ namespace Mylinex\ChatbotUi\Services;
 
 use DomainException;
 use Firebase\JWT\JWT;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -19,14 +20,8 @@ class AiCoreClient
     ) {
     }
 
-    /**
-     * Sign and forward a chat message with verified user details to the Gateway.
-     *
-     * @param  array{
-     *     id: mixed
-     * }  $authUser
-     */
-    public function sendMessage(string $message, array $authUser): Response
+    /** Sign and forward a chat message with verified user details to the Gateway. */
+    public function sendMessage(string $message, Authenticatable $authUser): Response
     {
         $baseUrl = rtrim((string) ($this->baseUrl ?? ''), '/');
         if ($baseUrl === '') {
@@ -37,7 +32,7 @@ class AiCoreClient
         $issuedAt = time();
         $payload = [
             'iss' => config('app.url'),
-            'sub' => (string) $authUser['id'],
+            'sub' => (string) $authUser->getAuthIdentifier(),
             'iat' => $issuedAt,
             'exp' => $issuedAt + $this->jwtTtlSeconds,
         ];

@@ -14,7 +14,7 @@ configuration according to your deployment. Then install the package from the
 application root:
 
 ```bash
-composer require mylinex/chatbot-ui:dev-main
+composer require mylinex/chatbot-ui
 ```
 
 Change the version constraint if you install a different package branch or
@@ -27,8 +27,8 @@ configuration. Do not commit deployment-specific values or private keys:
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `CHATBOT_UI_API_BASE_URL` | Chatbot Gateway base address | None |
-| `CHATBOT_UI_PRIVATE_KEY_PATH` | Path to the RSA private signing key, relative to the Laravel project root or absolute | None |
+| `CHATBOT_UI_API_BASE_URL` | Chatbot Gateway base address |  |
+| `CHATBOT_UI_PRIVATE_KEY_PATH` | Path to the RSA private signing key, relative to the Laravel project root or absolute |  |
 | `CHATBOT_UI_TIMEOUT` | Gateway request timeout in seconds | `30` |
 | `CHATBOT_UI_JWT_TTL_SECONDS` | JWT lifetime in seconds | `300` |
 

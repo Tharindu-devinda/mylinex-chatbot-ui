@@ -36,12 +36,8 @@ class ChatController
             ], 422);
         }
 
-        $authUser = [
-            'id' => $user->id,
-        ];
-
         try {
-            $upstream = $aiCoreClient->sendMessage($message, $authUser);
+            $upstream = $aiCoreClient->sendMessage($message, $user);
         } catch (ConnectionException) {
             return response()->json([
                 'detail' => 'Cannot connect to Chatbot Gateway.',

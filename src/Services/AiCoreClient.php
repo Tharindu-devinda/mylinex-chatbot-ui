@@ -22,11 +22,9 @@ class AiCoreClient
     /**
      * Sign and forward a chat message with verified user details to the Gateway.
      *
-     * @param  array{
-     *     id: mixed
-     * }  $authUser
+     * @param  object{id: mixed}  $authUser
      */
-    public function sendMessage(string $message, array $authUser): Response
+    public function sendMessage(string $message, object $authUser): Response
     {
         $baseUrl = rtrim((string) ($this->baseUrl ?? ''), '/');
         if ($baseUrl === '') {
@@ -37,7 +35,7 @@ class AiCoreClient
         $issuedAt = time();
         $payload = [
             'iss' => config('app.url'),
-            'sub' => (string) $authUser['id'],
+            'sub' => (string) $authUser->id,
             'iat' => $issuedAt,
             'exp' => $issuedAt + $this->jwtTtlSeconds,
         ];

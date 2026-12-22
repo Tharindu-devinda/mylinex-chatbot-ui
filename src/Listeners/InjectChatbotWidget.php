@@ -13,7 +13,8 @@ class InjectChatbotWidget
         $response = $event->response;
 
         if (
-            $event->request?->isXmlHttpRequest()
+            ! $event->request?->user()
+            || $event->request?->isXmlHttpRequest()
             || $event->request?->headers->has('HX-Request')
             || ! $response->isSuccessful()
             || ! str_starts_with(strtolower((string) $response->headers->get('Content-Type')), 'text/html')
